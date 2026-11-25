@@ -250,6 +250,13 @@ impl FrameDecoder {
         Ok(())
     }
 
+    /// Append bytes from a validated raw block to the current frame history.
+    pub fn append_raw_content(&mut self, content: &[u8]) -> Result<(), FrameDecoderError> {
+        let state = self.state.as_mut().ok_or(FrameDecoderError::NotYetInitialized)?;
+        state.decoder_scratch.buffer.push(content);
+        Ok(())
+    }
+
     /// Returns how many bytes the frame contains after decompression
     pub fn content_size(&self) -> u64 {
         match &self.state {
@@ -633,6 +640,20 @@ impl Read for FrameDecoder {
 mod streaming_tests {
     use super::{BlockDecodingStrategy, FrameDecoder};
     use crate::io::Read;
+
+    #[test]
+    fn raw_content_is_readable_before_the_block_is_complete() {
+        let mut header = &[0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x00][..];
+        let mut decoder = FrameDecoder::new();
+        decoder.init(&mut header).unwrap();
+        decoder.append_raw_content(b"abc").unwrap();
+        let mut output = [0; 3];
+        assert_eq!(decoder.read(&mut output).unwrap(), 3);
+        assert_eq!(&output, b"abc");
+        decoder.append_raw_content(b"def").unwrap();
+        assert_eq!(decoder.read(&mut output).unwrap(), 3);
+        assert_eq!(&output, b"def");
+    }
 
     #[test]
     fn raw_dictionary_supplies_frame_history() {
