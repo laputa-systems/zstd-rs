@@ -242,6 +242,14 @@ impl FrameDecoder {
         Ok(())
     }
 
+    /// Set raw dictionary content for the current frame.
+    pub fn force_raw_dictionary(&mut self, content: &[u8]) -> Result<(), FrameDecoderError> {
+        let state = self.state.as_mut().ok_or(FrameDecoderError::NotYetInitialized)?;
+        state.decoder_scratch.buffer.dict_content.clear();
+        state.decoder_scratch.buffer.dict_content.extend_from_slice(content);
+        Ok(())
+    }
+
     /// Returns how many bytes the frame contains after decompression
     pub fn content_size(&self) -> u64 {
         match &self.state {
@@ -625,6 +633,22 @@ impl Read for FrameDecoder {
 mod streaming_tests {
     use super::{BlockDecodingStrategy, FrameDecoder};
     use crate::io::Read;
+
+    #[test]
+    fn raw_dictionary_supplies_frame_history() {
+        let dictionary = b"a distinctive dictionary for repeated reference to the same words";
+        let content = b"repeated reference to the same words repeated reference to the same words";
+        let mut compressor = zstd::bulk::Compressor::with_dictionary(3, dictionary).unwrap();
+        let compressed = compressor.compress(content).unwrap();
+        let mut input = compressed.as_slice();
+        let mut decoder = FrameDecoder::new();
+        decoder.init(&mut input).unwrap();
+        decoder.force_raw_dictionary(dictionary).unwrap();
+        decoder.decode_blocks(&mut input, BlockDecodingStrategy::All).unwrap();
+        let mut output = alloc::vec![0; content.len()];
+        assert_eq!(decoder.read(&mut output).unwrap(), content.len());
+        assert_eq!(&output, content);
+    }
 
     #[test]
     fn reads_a_block_before_the_frame_ends() {
