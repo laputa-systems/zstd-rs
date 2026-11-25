@@ -376,8 +376,7 @@ impl FrameDecoder {
         Ok(state.frame_finished)
     }
 
-    /// Collect bytes and retain window_size bytes while decoding is still going on.
-    /// After decoding of the frame (is_finished() == true) has finished it will collect all remaining bytes
+    /// Collect decoded bytes, retaining a separate history for back-references.
     pub fn collect(&mut self) -> Option<Vec<u8>> {
         let finished = self.is_finished();
         let state = self.state.as_mut()?;
@@ -388,8 +387,7 @@ impl FrameDecoder {
         }
     }
 
-    /// Collect bytes and retain window_size bytes while decoding is still going on.
-    /// After decoding of the frame (is_finished() == true) has finished it will collect all remaining bytes
+    /// Collect decoded bytes into a writer, retaining history for back-references.
     pub fn collect_to_writer(&mut self, w: impl Write) -> Result<usize, Error> {
         let finished = self.is_finished();
         let state = match &mut self.state {
@@ -403,9 +401,7 @@ impl FrameDecoder {
         }
     }
 
-    /// How many bytes can currently be collected from the decodebuffer, while decoding is going on this will be lower than the actual decodbuffer size
-    /// because window_size bytes need to be retained for decoding.
-    /// After decoding of the frame (is_finished() == true) has finished it will report all remaining bytes
+    /// How many decoded bytes have not yet been collected.
     pub fn can_collect(&self) -> usize {
         let finished = self.is_finished();
         let state = match &self.state {
@@ -610,8 +606,7 @@ impl FrameDecoder {
     }
 }
 
-/// Read bytes from the decode_buffer that are no longer needed. While the frame is not yet finished
-/// this will retain window_size bytes, else it will drain it completely
+/// Read decoded bytes while preserving the history needed for back-references.
 impl Read for FrameDecoder {
     fn read(&mut self, target: &mut [u8]) -> Result<usize, Error> {
         let state = match &mut self.state {
@@ -623,5 +618,28 @@ impl Read for FrameDecoder {
         } else {
             state.decoder_scratch.buffer.read(target)
         }
+    }
+}
+
+#[cfg(test)]
+mod streaming_tests {
+    use super::{BlockDecodingStrategy, FrameDecoder};
+    use crate::io::Read;
+
+    #[test]
+    fn reads_a_block_before_the_frame_ends() {
+        let frame = [0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x00, 0x18, 0, 0, b'a', b'b', b'c', 0x19, 0, 0, b'd', b'e', b'f'];
+        let mut input = &frame[..];
+        let mut decoder = FrameDecoder::new();
+        decoder.init(&mut input).unwrap();
+        decoder.decode_blocks(&mut input, BlockDecodingStrategy::UptoBlocks(1)).unwrap();
+        assert!(!decoder.is_finished());
+        let mut output = [0; 3];
+        assert_eq!(decoder.read(&mut output).unwrap(), 3);
+        assert_eq!(&output, b"abc");
+        decoder.decode_blocks(&mut input, BlockDecodingStrategy::UptoBlocks(1)).unwrap();
+        assert!(decoder.is_finished());
+        assert_eq!(decoder.read(&mut output).unwrap(), 3);
+        assert_eq!(&output, b"def");
     }
 }

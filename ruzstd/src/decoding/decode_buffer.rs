@@ -8,6 +8,7 @@ use crate::decoding::errors::DecodeBufferError;
 
 pub struct DecodeBuffer {
     buffer: RingBuffer,
+    delivered: usize,
     pub dict_content: Vec<u8>,
 
     pub window_size: usize,
@@ -35,6 +36,7 @@ impl DecodeBuffer {
     pub fn new(window_size: usize) -> DecodeBuffer {
         DecodeBuffer {
             buffer: RingBuffer::new(),
+            delivered: 0,
             dict_content: Vec::new(),
             window_size,
             total_output_counter: 0,
@@ -46,6 +48,7 @@ impl DecodeBuffer {
     pub fn reset(&mut self, window_size: usize) {
         self.window_size = window_size;
         self.buffer.clear();
+        self.delivered = 0;
         self.buffer.reserve(self.window_size);
         self.dict_content.clear();
         self.total_output_counter = 0;
@@ -180,8 +183,8 @@ impl DecodeBuffer {
 
     /// Check if and how many bytes can currently be drawn from the buffer
     pub fn can_drain_to_window_size(&self) -> Option<usize> {
-        if self.buffer.len() > self.window_size {
-            Some(self.buffer.len() - self.window_size)
+        if self.buffer.len() > self.delivered {
+            Some(self.buffer.len() - self.delivered)
         } else {
             None
         }
@@ -189,7 +192,7 @@ impl DecodeBuffer {
 
     //How many bytes can be drained if the window_size does not have to be maintained
     pub fn can_drain(&self) -> usize {
-        self.buffer.len()
+        self.buffer.len() - self.delivered
     }
 
     /// Drain as much as possible while retaining enough so that decoding si still possible with the required window_size
@@ -219,27 +222,18 @@ impl DecodeBuffer {
 
     /// drain the buffer completely
     pub fn drain(&mut self) -> Vec<u8> {
-        let (slice1, slice2) = self.buffer.as_slices();
-        #[cfg(feature = "hash")]
-        {
-            self.hash.write(slice1);
-            self.hash.write(slice2);
-        }
-
-        let mut vec = Vec::with_capacity(slice1.len() + slice2.len());
-        vec.extend_from_slice(slice1);
-        vec.extend_from_slice(slice2);
-        self.buffer.clear();
+        let mut vec = Vec::with_capacity(self.can_drain());
+        self.drain_to_writer(&mut vec).unwrap();
         vec
     }
 
     pub fn drain_to_writer(&mut self, mut sink: impl Write) -> Result<usize, Error> {
-        let write_limit = self.buffer.len();
+        let write_limit = self.can_drain();
         self.drain_to(write_limit, |buf| write_all_bytes(&mut sink, buf))
     }
 
     pub fn read_all(&mut self, target: &mut [u8]) -> Result<usize, Error> {
-        let amount = self.buffer.len().min(target.len());
+        let amount = self.can_drain().min(target.len());
 
         let mut written = 0;
         self.drain_to(amount, |buf| {
@@ -264,23 +258,31 @@ impl DecodeBuffer {
 
         struct DrainGuard<'a> {
             buffer: &'a mut RingBuffer,
+            delivered: &'a mut usize,
+            window_size: usize,
             amount: usize,
         }
 
         impl Drop for DrainGuard<'_> {
             fn drop(&mut self) {
-                if self.amount != 0 {
-                    self.buffer.drop_first_n(self.amount);
-                }
+                *self.delivered += self.amount;
+                let discard = (*self.delivered).min(self.buffer.len().saturating_sub(self.window_size));
+                self.buffer.drop_first_n(discard);
+                *self.delivered -= discard;
             }
         }
 
         let mut drain_guard = DrainGuard {
             buffer: &mut self.buffer,
+            delivered: &mut self.delivered,
+            window_size: self.window_size,
             amount: 0,
         };
 
         let (slice1, slice2) = drain_guard.buffer.as_slices();
+        let skip = *drain_guard.delivered;
+        let slice2 = &slice2[skip.saturating_sub(slice1.len())..];
+        let slice1 = &slice1[skip.min(slice1.len())..];
         let n1 = slice1.len().min(amount);
         let n2 = slice2.len().min(amount - n1);
 
@@ -304,6 +306,12 @@ impl DecodeBuffer {
                 // Apparently this is what clippy thinks is the best way of expressing this
                 res2?;
             }
+        } else if n2 != 0 {
+            let (written, result) = write_bytes(&slice2[..n2]);
+            #[cfg(feature = "hash")]
+            self.hash.write(&slice2[..written]);
+            drain_guard.amount += written;
+            result?;
         }
 
         let amount_written = drain_guard.amount;
@@ -337,6 +345,21 @@ mod tests {
     use alloc::vec::Vec;
 
     #[test]
+    fn delivered_bytes_remain_available_for_matches() {
+        use crate::io::Read;
+        let mut buffer = DecodeBuffer::new(8);
+        buffer.push(b"abcdefgh");
+        let mut first = [0; 8];
+        assert_eq!(buffer.read(&mut first).unwrap(), 8);
+        assert_eq!(&first, b"abcdefgh");
+        buffer.repeat(8, 8).unwrap();
+        let mut second = [0; 8];
+        assert_eq!(buffer.read(&mut second).unwrap(), 8);
+        assert_eq!(&second, b"abcdefgh");
+        assert_eq!(buffer.read(&mut second).unwrap(), 0);
+    }
+
+    #[test]
     fn short_writer() {
         struct ShortWriter {
             buf: Vec<u8>,
@@ -367,6 +390,7 @@ mod tests {
         let mut decode_buf = DecodeBuffer::new(100);
         decode_buf.push(b"0123456789");
         decode_buf.repeat(10, 90).unwrap();
+        decode_buf.drain_to_window_size_writer(&mut short_writer).unwrap();
         let repeats = 1000;
         for _ in 0..repeats {
             assert_eq!(decode_buf.len(), 100);
@@ -378,7 +402,7 @@ mod tests {
             assert_eq!(decode_buf.len(), 100);
         }
 
-        assert_eq!(short_writer.buf.len(), repeats * 50);
+        assert_eq!(short_writer.buf.len(), repeats * 50 + 100);
         decode_buf.drain_to_writer(&mut short_writer).unwrap();
         assert_eq!(short_writer.buf.len(), repeats * 50 + 100);
     }
@@ -417,6 +441,7 @@ mod tests {
         let mut decode_buf = DecodeBuffer::new(100);
         decode_buf.push(b"0123456789");
         decode_buf.repeat(10, 90).unwrap();
+        decode_buf.drain_to_window_size_writer(&mut short_writer).unwrap();
         let repeats = 1000;
         for _ in 0..repeats {
             assert_eq!(decode_buf.len(), 100);
@@ -441,7 +466,7 @@ mod tests {
             assert_eq!(decode_buf.len(), 100);
         }
 
-        assert_eq!(short_writer.buf.len(), repeats * 50);
+        assert_eq!(short_writer.buf.len(), repeats * 50 + 100);
         loop {
             match decode_buf.drain_to_writer(&mut short_writer) {
                 Ok(written) => {
