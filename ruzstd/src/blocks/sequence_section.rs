@@ -163,6 +163,20 @@ impl SequencesHeader {
             }
         }
 
+        if self.modes.as_ref().is_some_and(|modes| modes.0 & 3 != 0) {
+            return Err(SequencesHeaderParseError::ReservedBits);
+        }
         Ok(bytes_read)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SequencesHeader;
+
+    #[test]
+    fn rejects_reserved_mode_bits() {
+        assert!(SequencesHeader::new().parse_from_header(&[1, 1]).is_err());
+        assert!(SequencesHeader::new().parse_from_header(&[1, 0]).is_ok());
     }
 }

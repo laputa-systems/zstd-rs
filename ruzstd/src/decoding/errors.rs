@@ -883,6 +883,7 @@ impl core::fmt::Display for LiteralsSectionType {
 #[non_exhaustive]
 pub enum SequencesHeaderParseError {
     NotEnoughBytes { need_at_least: u8, got: usize },
+    ReservedBits,
 }
 
 #[cfg(feature = "std")]
@@ -891,6 +892,7 @@ impl std::error::Error for SequencesHeaderParseError {}
 impl core::fmt::Display for SequencesHeaderParseError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
+            SequencesHeaderParseError::ReservedBits => write!(f, "reserved sequence mode bits are set"),
             SequencesHeaderParseError::NotEnoughBytes { need_at_least, got } => {
                 write!(
                     f,
