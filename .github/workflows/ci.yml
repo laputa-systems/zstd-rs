@@ -21,6 +21,7 @@ jobs:
         - name: Install stable toolchain
           uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
           with:
+            toolchain: stable
             components: clippy
         - name: Install cargo-hack and cargo-msrv
           uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
@@ -59,6 +60,7 @@ jobs:
       - name: Install nightly toolchain
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
+          toolchain: nightly
           components: rustfmt, clippy, miri
 
       - uses: laputa-systems/buildlib/setup@e17359d523dcc5eaa2639e675b98c40b3a17294d # v0.5.0
