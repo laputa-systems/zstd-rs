@@ -5,7 +5,7 @@ name: CI
 jobs:
   tests:
       name: stable lint, test, build
-      runs-on: ubuntu-latest
+      runs-on: ubuntu-26.04-arm
       steps:
         - name: Checkout sources
           uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,7 +43,7 @@ jobs:
 
   nightly-stuff:
     name: nightly lint, miri
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
