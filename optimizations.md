@@ -12,7 +12,7 @@ These optimizations introduced more unsafe code. These should yield significant 
 * After: about 12.2 seconds with about 25% of the time used for get_bits()
 
 ### Optimizing decodebuffer::repeat with ptr::copy_nonoverlapping
-* decodebuffer::repeate was identified by linux perf tool using about 28% of the whole time
+* decodebuffer::repeat was identified by linux perf tool using about 28% of the whole time
 * Benchmark: decode enwik9
 
 * Before: about 9.9 seconds
@@ -23,7 +23,7 @@ The decode buffer must be able to do two things efficiently
 * Collect bytes from the front
 * Copy bytes from the contents to the end
 
-The stdlibs VecDequeu and Vec can each do one but not the other efficiently. So a custom implementation of a ringbuffer was written.
+The stdlibs VecDeque and Vec can each do one but not the other efficiently. So a custom implementation of a ringbuffer was written.
 
 ## Introducing NO additional unsafe code
 These are just nice to have

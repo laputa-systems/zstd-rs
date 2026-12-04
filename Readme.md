@@ -76,11 +76,11 @@ compress(data, &mut compressed, CompressionLevel::Fastest);
 let compressed = compress_to_vec(data, CompressionLevel::Fastest);
  ```
 
- Or you can use the `FrameDecoder` manually to compress data. This allows you to process encoded data while it is being encoded instead of collecting into a big vector.
+ Or you can use the `FrameCompressor` manually to compress data. This allows you to process encoded data while it is being encoded instead of collecting into a big vector.
 
 ## Decompression
 
-Additionally to the descriptions and the docs you can have a look at the zstd / zstd_streaming binaries. They showcase how this library can be used.
+Additionally to the descriptions and the docs you can have a look at the `ruzstd-cli` binary in the `cli` crate. It showcases how this library can be used.
 
 ### Easy
 
@@ -106,12 +106,12 @@ If memory is a concern you can decode frames partially. There are two ways to do
 
 #### Streaming decoder
 
-Use the StreamingDecoder and use a while loop to fill your buffer (see src/bin/zstd_stream.rs for an example). This is the
+Use the StreamingDecoder and use a while loop to fill your buffer (see `cli/src/main.rs` for an example). This is the
 recommended approach.
 
 #### Use the lower level FrameDecoder
 
-For an example see the src/bin/zstd.rs file. Basically you can decode the frame until either a
+For an example see the `FrameDecoder` API documentation. Basically you can decode the frame until either a
 given block count has been decoded or the decodebuffer has reached a certain size. Then you can collect no longer needed bytes from the buffer and do something with them, discard them and resume decoding the frame in a loop until the frame has been decoded completely.
 
 ## Roadmap
@@ -122,7 +122,6 @@ given block count has been decoded or the decodebuffer has reached a certain siz
 2. Implement encoder features
     1. More levels
     2. Dictionaries
-    3. Checksums
 
 ## Testing
 
