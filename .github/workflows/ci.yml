@@ -16,7 +16,7 @@ jobs:
       runs-on: ubuntu-26.04-arm
       steps:
         - name: Checkout sources
-          uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          uses: actions/checkout@v7.0.1
 
         - name: Install stable toolchain
           uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
@@ -24,15 +24,15 @@ jobs:
             toolchain: stable
             components: clippy
         - name: Install cargo-hack and cargo-msrv
-          uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+          uses: taiki-e/install-action@v2.90.4
           with:
             tool: cargo-hack, cargo-msrv
-        - uses: laputa-systems/buildlib/setup@2da717c9157b9312f88972fd944c1f1f2a59d6af # v0.10.0
+        - uses: laputa-systems/buildlib/setup@v0.15.0
           with:
             tools: kache
             lock: .github/tools.lock.json
         - id: repomod-kache
-          uses: laputa-systems/buildlib/kache-restore@2da717c9157b9312f88972fd944c1f1f2a59d6af # v0.10.0
+          uses: laputa-systems/buildlib/kache-restore@v0.15.0
           with:
             target: native-tests
         - name: check
@@ -45,7 +45,7 @@ jobs:
           run: cargo msrv verify --path cli/
         - name: Verify MSRV (lib)
           run: cargo msrv verify --path ruzstd/
-        - uses: laputa-systems/buildlib/kache-save@2da717c9157b9312f88972fd944c1f1f2a59d6af # v0.10.0
+        - uses: laputa-systems/buildlib/kache-save@v0.15.0
           with:
             key: ${{ steps.repomod-kache.outputs.key }}
             cache-hit: ${{ steps.repomod-kache.outputs.cache-hit }}
@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-26.04-arm
     steps:
       - name: Checkout sources
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
 
       - name: Install nightly toolchain
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
@@ -63,12 +63,12 @@ jobs:
           toolchain: nightly
           components: rustfmt, clippy, miri
 
-      - uses: laputa-systems/buildlib/setup@2da717c9157b9312f88972fd944c1f1f2a59d6af # v0.10.0
+      - uses: laputa-systems/buildlib/setup@v0.15.0
         with:
           tools: kache
           lock: .github/tools.lock.json
       - id: repomod-kache
-        uses: laputa-systems/buildlib/kache-restore@2da717c9157b9312f88972fd944c1f1f2a59d6af # v0.10.0
+        uses: laputa-systems/buildlib/kache-restore@v0.15.0
         with:
           target: native-nightly
       - run: cargo +nightly fmt --all -- --check
@@ -76,7 +76,7 @@ jobs:
       - run: cargo +nightly clippy --workspace -- -D warnings
       - run: cargo +nightly miri test ringbuffer
       - run: cargo +nightly miri test short_Writer
-      - uses: laputa-systems/buildlib/kache-save@2da717c9157b9312f88972fd944c1f1f2a59d6af # v0.10.0
+      - uses: laputa-systems/buildlib/kache-save@v0.15.0
         with:
           key: ${{ steps.repomod-kache.outputs.key }}
           cache-hit: ${{ steps.repomod-kache.outputs.cache-hit }}
