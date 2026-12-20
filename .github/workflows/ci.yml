@@ -27,12 +27,12 @@ jobs:
           uses: taiki-e/install-action@v2.90.4
           with:
             tool: cargo-hack, cargo-msrv
-        - uses: laputa-systems/buildlib/setup@v0.15.0
+        - uses: laputa-systems/buildlib/setup@v0.16.1
           with:
             tools: kache
             lock: .github/tools.lock.json
         - id: repomod-kache
-          uses: laputa-systems/buildlib/kache-restore@v0.15.0
+          uses: laputa-systems/buildlib/kache-restore@v0.16.1
           with:
             target: native-tests
         - name: check
@@ -45,7 +45,7 @@ jobs:
           run: cargo msrv verify --path cli/
         - name: Verify MSRV (lib)
           run: cargo msrv verify --path ruzstd/
-        - uses: laputa-systems/buildlib/kache-save@v0.15.0
+        - uses: laputa-systems/buildlib/kache-save@v0.16.1
           with:
             key: ${{ steps.repomod-kache.outputs.key }}
             cache-hit: ${{ steps.repomod-kache.outputs.cache-hit }}
@@ -63,12 +63,12 @@ jobs:
           toolchain: nightly
           components: rustfmt, clippy, miri
 
-      - uses: laputa-systems/buildlib/setup@v0.15.0
+      - uses: laputa-systems/buildlib/setup@v0.16.1
         with:
           tools: kache
           lock: .github/tools.lock.json
       - id: repomod-kache
-        uses: laputa-systems/buildlib/kache-restore@v0.15.0
+        uses: laputa-systems/buildlib/kache-restore@v0.16.1
         with:
           target: native-nightly
       - run: cargo +nightly fmt --all -- --check
@@ -76,7 +76,7 @@ jobs:
       - run: cargo +nightly clippy --workspace -- -D warnings
       - run: cargo +nightly miri test ringbuffer
       - run: cargo +nightly miri test short_Writer
-      - uses: laputa-systems/buildlib/kache-save@v0.15.0
+      - uses: laputa-systems/buildlib/kache-save@v0.16.1
         with:
           key: ${{ steps.repomod-kache.outputs.key }}
           cache-hit: ${{ steps.repomod-kache.outputs.cache-hit }}
