@@ -24,7 +24,7 @@ jobs:
             toolchain: stable
             components: clippy
         - name: Install cargo-hack and cargo-msrv
-          uses: taiki-e/install-action@v2.90.4
+          uses: taiki-e/install-action@v2.90.19
           with:
             tool: cargo-hack, cargo-msrv
         - uses: laputa-systems/buildlib/setup@v0.16.1
