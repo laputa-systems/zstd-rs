@@ -37,3 +37,16 @@ fn xorshift(len: usize) -> Vec<u8> {
     data.truncate(len);
     data
 }
+
+#[test]
+fn default_better_and_best_encode_like_fastest() {
+    let data: Vec<u8> = (0..=255u8).cycle().take(64 * 1024).collect();
+    let fastest = compress_to_vec(data.as_slice(), CompressionLevel::Fastest);
+    for level in [
+        CompressionLevel::Default,
+        CompressionLevel::Better,
+        CompressionLevel::Best,
+    ] {
+        assert_eq!(compress_to_vec(data.as_slice(), level), fastest);
+    }
+}

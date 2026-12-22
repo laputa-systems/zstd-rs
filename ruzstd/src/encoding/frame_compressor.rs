@@ -196,11 +196,11 @@ impl<R: Read, W: Write, M: Matcher> FrameCompressor<R, W, M> {
                     header.serialize(output);
                     output.extend_from_slice(&uncompressed_data);
                 }
-                CompressionLevel::Fastest => {
+                CompressionLevel::Fastest
+                | CompressionLevel::Default
+                | CompressionLevel::Better
+                | CompressionLevel::Best => {
                     compress_fastest(&mut self.state, last_block, uncompressed_data, output)
-                }
-                _ => {
-                    unimplemented!();
                 }
             }
             drain.write_all(output).unwrap();

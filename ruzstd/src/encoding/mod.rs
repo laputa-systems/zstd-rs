@@ -50,19 +50,14 @@ pub enum CompressionLevel {
     Uncompressed,
     /// This level is roughly equivalent to Zstd compression level 1
     Fastest,
-    /// This level is roughly equivalent to Zstd level 3,
-    /// or the one used by the official compressor when no level
-    /// is specified.
-    ///
-    /// UNIMPLEMENTED
+    /// The level used by the official compressor when no level is
+    /// specified. Currently encoded with Fastest matching.
     Default,
-    /// This level is roughly equivalent to Zstd level 7.
-    ///
-    /// UNIMPLEMENTED
+    /// Reserved for stronger matching than Fastest; currently
+    /// encoded with Fastest matching.
     Better,
-    /// This level is roughly equivalent to Zstd level 11.
-    ///
-    /// UNIMPLEMENTED
+    /// Reserved for the strongest matching; currently encoded with
+    /// Fastest matching.
     Best,
 }
 

@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use progress::fmt_size;
 
 use clap::{Parser, Subcommand};
-use color_eyre::eyre::{ContextCompat, WrapErr};
+use color_eyre::eyre::{ContextCompat, WrapErr, eyre};
 use ruzstd::encoding::CompressionLevel;
 use tracing::info;
 use tracing_indicatif::IndicatifLayer;
@@ -109,9 +109,7 @@ fn compress(input: PathBuf, output: PathBuf, level: u8) -> color_eyre::Result<()
         2 => CompressionLevel::Default,
         3 => CompressionLevel::Better,
         4 => CompressionLevel::Best,
-        _ => {
-            unimplemented!("unsupported compression level: {}", level);
-        }
+        _ => return Err(eyre!("unsupported compression level: {level}")),
     };
     let source_file = File::open(input).wrap_err("failed to open input file")?;
     let source_size = source_file.metadata()?.len() as usize;
