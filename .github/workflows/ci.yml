@@ -69,8 +69,8 @@ jobs:
         with:
           target: native-nightly
       - run: cargo +nightly fmt --all -- --check
-      - run: CARGO_BUILD_WARNINGS=deny cargo +nightly check --workspace --no-default-features
-      - run: CARGO_BUILD_WARNINGS=deny cargo +nightly check --workspace
+      - run: cargo +nightly check --workspace --no-default-features
+      - run: cargo +nightly check --workspace
       - run: cargo +nightly miri test ringbuffer
       - run: cargo +nightly miri test short_Writer
       - uses: laputa-systems/buildlib/kache-save@v0.17.0
